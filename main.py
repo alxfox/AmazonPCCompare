@@ -167,9 +167,12 @@ def extract_specs(url):
                 gpu = f"{gpu_model} {vram}".strip()
                 break
 
-        # Extract RAM - accept any 'XXGB DDR4/DDR5/DDR3' etc
-        ram_match = re.search(r"\d+\s?GB\s?DDR\d+", full_text, re.I)
-        ram = ram_match.group(0) if ram_match else "N/A"
+        # Extract RAM - match only system RAM (exclude GDDR, focus on DDR3/DDR4/DDR5, etc.)
+        ram_match = re.search(r"((?:DDR[345]\s*\d+\s*GB)|(?:\d+\s*GB\s*DDR[345])|(?:\d+\s*GB\s*RAM))(?!\s*GDDR)", full_text, re.I)
+        if ram_match:
+            ram = ram_match.group(0)
+        else:
+            ram = "N/A"
 
         # Extract Storage
         storage_match = re.search(r"(\d+(?:\.\d+)?)\s?(TB|GB)\s?(SSD|HDD|NVMe|M\.2)", full_text, re.I)
@@ -201,6 +204,19 @@ def extract_specs(url):
         if brand_match:
             psu_brand = brand_match.group(1)
 
+        # Extract star rating
+        star_elem = soup.select_one("span.a-icon-alt")
+        star_rating = star_elem.get_text(strip=True) if star_elem else "N/A"
+
+        # Extract number of ratings
+        ratings_elem = soup.select_one("span#acrCustomerReviewText, span.a-size-base.s-underline-text")
+        if ratings_elem:
+            ratings_text = ratings_elem.get_text(strip=True)
+            ratings_match = re.search(r"([\d,.]+)", ratings_text)
+            num_ratings = ratings_match.group(1).replace(",", "") if ratings_match else "N/A"
+        else:
+            num_ratings = "N/A"
+
         return {
             "Title": title,
             "Price": price,
@@ -211,7 +227,9 @@ def extract_specs(url):
             "Storage": storage,
             "Motherboard": motherboard,
             "PSU_Wattage": psu_watt,
-            "PSU_Brand": psu_brand
+            "PSU_Brand": psu_brand,
+            "Star_Rating": star_rating,
+            "Num_Ratings": num_ratings
         }
     except Exception as e:
         print(f"[ERROR] Failed to extract specs from {url}: {e}")
